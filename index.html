@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sasuke — A Layered Study</title>
+  <meta name="description" content="The @lucasuchiha illustration rebuilt as a layered 3D paper diorama in Three.js." />
+  <meta name="theme-color" content="#cfcfcf" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23cfcfcf'/%3E%3Cpath d='M18 46 32 14l14 32-14-7z' fill='%23143b6e'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="scene" aria-label="Layered 3D recreation of an anime portrait"></canvas>
+
+  <div class="vignette" aria-hidden="true"></div>
+  <div class="grain" aria-hidden="true"></div>
+
+  <header class="hud hud-top">
+    <div class="brand">
+      <span class="eyebrow">Layered study · 01</span>
+      <h1>Sasuke</h1>
+      <p class="sub">A paper-cut 3D deconstruction<br />after the illustration by <span>@lucasuchiha</span></p>
+    </div>
+    <div class="meta">
+      <span class="dot" aria-hidden="true"></span>
+      WebGL · real-time
+    </div>
+  </header>
+
+  <footer class="hud hud-bottom">
+    <p class="hint">
+      <span>Drag</span> to orbit<br />
+      <span>Scroll</span> to zoom
+    </p>
+    <div class="toolbar" role="group" aria-label="Scene controls">
+      <button id="explodeBtn" type="button" aria-pressed="false">
+        <span class="label label-long">Explode depth</span><span class="label label-short">Explode</span>
+        <span class="state">off</span>
+      </button>
+      <button id="autoBtn" type="button" aria-pressed="false">
+        <span class="label label-long">Auto drift</span><span class="label label-short">Drift</span>
+        <span class="state">off</span>
+      </button>
+      <button id="resetBtn" type="button">
+        <span class="label label-long">Reset view</span><span class="label label-short">Reset</span>
+        <span class="state">↺</span>
+      </button>
+    </div>
+  </footer>
+
+  <div id="loader" class="loader">
+    <div class="loader-inner">
+      <span class="loader-kicker">Assembling plates</span>
+      <div class="loader-bar"><i></i></div>
+    </div>
+  </div>
+
+  <noscript>
+    <div class="fallback">This piece needs JavaScript and WebGL to assemble its layers.</div>
+  </noscript>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
