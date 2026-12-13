@@ -67,6 +67,15 @@ body {
 
 /* ---------------------------------------------------------------- hud */
 
+body[data-study="pencil"] {
+  --paper: #a7a39b;
+  --ink: #241f1a;
+  --ink-soft: #5a5248;
+  --navy: #3b352d;
+  --cream: #efeae0;
+  --hairline: rgba(36, 31, 26, 0.2);
+}
+
 .hud {
   position: fixed;
   z-index: 4;
@@ -125,6 +134,33 @@ h1::after {
 
 .sub span {
   color: var(--ink);
+}
+
+.meta-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.9em;
+  pointer-events: auto;
+}
+
+.study-link {
+  font-size: 0.58rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+  padding-bottom: 0.15em;
+  transition: color 180ms ease, border-color 180ms ease;
+  white-space: nowrap;
+}
+
+.study-link:hover,
+.study-link:focus-visible {
+  color: var(--ink);
+  border-bottom-color: var(--navy);
+  outline: none;
 }
 
 .meta {

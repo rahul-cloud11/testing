@@ -18,6 +18,9 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
 const QUERY = new URLSearchParams(location.search);
 const QA = QUERY.has('qa');
 const STATIC = QUERY.has('static');
+const STUDY = document.body.dataset.study || 'sasuke';
+const PENCIL = STUDY === 'pencil';
+const ASSET_ROOT = PENCIL ? './assets/pencil/' : './assets/';
 
 let renderer;
 try {
@@ -37,7 +40,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.NoToneMapping;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xcfcfcf);
+scene.background = new THREE.Color(PENCIL ? 0xa7a39b : 0xcfcfcf);
 
 const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 120);
 camera.position.set(0, 0, 24);
@@ -48,10 +51,10 @@ controls.enableDamping = true;
 controls.dampingFactor = 0.055;
 controls.rotateSpeed = 0.55;
 controls.zoomSpeed = 0.55;
-controls.minPolarAngle = Math.PI / 2 - 0.24;
-controls.maxPolarAngle = Math.PI / 2 + 0.17;
-controls.minAzimuthAngle = -0.46;
-controls.maxAzimuthAngle = 0.46;
+controls.minPolarAngle = Math.PI / 2 - (PENCIL ? 0.19 : 0.24);
+controls.maxPolarAngle = Math.PI / 2 + (PENCIL ? 0.13 : 0.17);
+controls.minAzimuthAngle = PENCIL ? -0.31 : -0.46;
+controls.maxAzimuthAngle = PENCIL ? 0.31 : 0.46;
 controls.target.set(0, 0, 0);
 
 /* ------------------------------------------------------------------ *
@@ -88,17 +91,27 @@ const ramp = gradientMap();
  * ------------------------------------------------------------------ */
 
 const SCALE = 0.01;        // 1 artwork pixel -> 0.01 world units
-const ART_W = 8.6;
-const ART_H = 8.49;
+let ART_W = 8.6;
+let ART_H = 8.49;
 const MARGIN = 1.06;
 
 let homeDistance = 24;
 
 function fitDistance() {
   const half = THREE.MathUtils.degToRad(camera.fov) / 2;
-  const fitH = (ART_H * MARGIN * 0.5) / Math.tan(half);
-  const fitW = (ART_W * MARGIN * 0.5) / (Math.tan(half) * camera.aspect);
-  return Math.max(fitH, fitW);
+  const tan = Math.tan(half);
+  const fitH = (ART_H * MARGIN * 0.5) / tan;
+  const fitW = (ART_W * MARGIN * 0.5) / (tan * camera.aspect);
+  let dist = Math.max(fitH, fitW);
+
+  // On square-ish desktop windows the art would otherwise run underneath the
+  // HUD corners. Reserve a little side margin there, while leaving wide and
+  // portrait layouts exactly as composed.
+  if (window.innerWidth >= 700 && camera.aspect >= 0.8) {
+    const widthFraction = camera.aspect > 1.45 ? 0.78 : 0.68;
+    dist = Math.max(dist, ART_W / (2 * tan * camera.aspect * widthFraction));
+  }
+  return dist;
 }
 
 const character = new THREE.Group();
@@ -106,6 +119,7 @@ scene.add(character);
 
 const meshLayers = [];
 const spriteGroups = [];
+let backingLayer = null;
 const clock = new THREE.Clock();
 
 const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
@@ -138,13 +152,19 @@ async function loadTexture(url) {
 }
 
 async function build() {
-  const manifest = await (await fetch('./assets/layers.json')).json();
+  const manifest = await (await fetch(ASSET_ROOT + 'layers.json')).json();
 
   const W = manifest.image.w;
   const H = manifest.image.h;
+  ART_W = W * SCALE;
+  ART_H = H * SCALE;
+
+  if (manifest.background && manifest.background.color) {
+    scene.background.set(manifest.background.color);
+  }
 
   async function addSprite(meta, z, extra = {}) {
-    const texture = await loadTexture('./assets/' + meta.file);
+    const texture = await loadTexture(ASSET_ROOT + meta.file);
     const group = new THREE.Group();
     group.position.z = z;
     group.userData.frontZ = z;
@@ -168,13 +188,13 @@ async function build() {
     return group;
   }
 
-  await addSprite(manifest.shadow, manifest.shadow.z);
-  await addSprite(manifest.signature, manifest.signature.z);
+  if (manifest.shadow) await addSprite(manifest.shadow, manifest.shadow.z);
+  if (manifest.signature) await addSprite(manifest.signature, manifest.signature.z);
 
   // ---- character plates
   const layerCount = manifest.layers.length;
   for (const [li, layer] of manifest.layers.entries()) {
-    const texture = await loadTexture('./assets/' + layer.texture.file);
+    const texture = await loadTexture(ASSET_ROOT + layer.texture.file);
 
     const shapes = layer.shapes.map((s) => {
       const shape = new THREE.Shape();
@@ -218,16 +238,29 @@ async function build() {
     }
     geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
 
+    const isBacking = layer.id === 'base';
     const faceMat = new THREE.MeshBasicMaterial({
       map: texture,
       toneMapped: false,
+      transparent: isBacking,
+      opacity: 1,
+      depthWrite: !isBacking,
     });
-    const sideMat = new THREE.MeshToonMaterial({
-      color: new THREE.Color(layer.side),
-      gradientMap: ramp,
-      toneMapped: false,
-      side: THREE.DoubleSide,
-    });
+    const sideMat = PENCIL
+      ? new THREE.MeshBasicMaterial({
+          map: texture,
+          color: 0xdadada,
+          side: THREE.DoubleSide,
+          transparent: isBacking,
+          opacity: 1,
+          depthWrite: !isBacking,
+        })
+      : new THREE.MeshToonMaterial({
+          color: new THREE.Color(layer.side),
+          gradientMap: ramp,
+          toneMapped: false,
+          side: THREE.DoubleSide,
+        });
 
     const mesh = new THREE.Mesh(geometry, [faceMat, sideMat]);
     mesh.userData.baseZ = layer.z;
@@ -243,10 +276,12 @@ async function build() {
   }
 
   // depth-explode targets
-  const faceLayer = meshLayers.find((m) => m.userData.id === 'face');
+  const faceLayer = meshLayers.find((m) => m.userData.id === 'face' || m.userData.id === 'head');
+  backingLayer = meshLayers.find((m) => m.userData.id === 'base');
   const faceZ = faceLayer ? faceLayer.userData.faceZ : 0;
+  const explodeSpread = PENCIL ? 0.62 : 1.6;
   for (const m of meshLayers) {
-    m.userData.explodeZ = m.userData.baseZ + (m.userData.baseZ - faceZ) * 1.6;
+    m.userData.explodeZ = m.userData.baseZ + (m.userData.baseZ - faceZ) * explodeSpread;
   }
 
   // ---- sizing
@@ -351,6 +386,8 @@ function onResize() {
   const prevFit = homeDistance;
   const fraction = prevFit ? camera.position.length() / prevFit : 1;
   homeDistance = fitDistance();
+  controls.minDistance = homeDistance * 0.62;
+  controls.maxDistance = homeDistance * 1.5;
 
   if (!resetTween && state.introDone) {
     const dir = camera.position.clone().normalize();
@@ -423,6 +460,13 @@ function start() {
     // smooth explode / collapse
     const target = state.explode ? 1 : 0;
     state.explodeT += (target - state.explodeT) * Math.min(1, dt * 4.6);
+    if (backingLayer) {
+      const fade = THREE.MathUtils.smoothstep(state.explodeT, 0.08, 0.82);
+      const opacity = 1 - fade;
+      backingLayer.material[0].opacity = opacity;
+      backingLayer.material[1].opacity = opacity;
+      backingLayer.visible = opacity > 0.004;
+    }
     for (const m of meshLayers) {
       const z = THREE.MathUtils.lerp(m.userData.baseZ, m.userData.explodeZ, state.explodeT);
       m.position.z = z - m.userData.depth;
@@ -436,10 +480,12 @@ function start() {
     pointer.x += (pointer.tx - pointer.x) * Math.min(1, dt * 3.4);
     pointer.y += (pointer.ty - pointer.y) * Math.min(1, dt * 3.4);
 
-    const targetRotY = pointer.x * 0.035 + Math.sin(t * 0.36) * 0.055 * state.autoT
-      + state.explodeT * 0.24;
-    const targetRotX = -pointer.y * 0.016 + Math.sin(t * 0.27 + 1.3) * 0.014 * state.autoT
-      - state.explodeT * 0.035;
+    const targetRotY = pointer.x * (PENCIL ? 0.026 : 0.035)
+      + Math.sin(t * 0.36) * (PENCIL ? 0.036 : 0.055) * state.autoT
+      + state.explodeT * (PENCIL ? 0.10 : 0.24);
+    const targetRotX = -pointer.y * (PENCIL ? 0.012 : 0.016)
+      + Math.sin(t * 0.27 + 1.3) * (PENCIL ? 0.010 : 0.014) * state.autoT
+      - state.explodeT * (PENCIL ? 0.022 : 0.035);
     character.rotation.y += (targetRotY - character.rotation.y) * Math.min(1, dt * 3.2);
     character.rotation.x += (targetRotX - character.rotation.x) * Math.min(1, dt * 3.2);
     character.position.y = Math.sin(t * 0.62) * 0.018 * state.autoT;
